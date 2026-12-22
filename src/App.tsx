@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchLatestXiezhiBundle } from "./api";
 import { tradingViewChartUrl } from "./chartUrl";
+import { ConsentBanner } from "./components/ConsentBanner";
 import { EquityCurveChart } from "./components/EquityCurveChart";
 import {
   MyPortfolioPanel,
@@ -802,6 +803,7 @@ export function App() {
           </footer>
         </>
       )}
+      <ConsentBanner />
     </div>
   );
 }
