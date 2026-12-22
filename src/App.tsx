@@ -157,11 +157,31 @@ export function App() {
     <div className="page-shell">
       <header className="masthead">
         <div className="brand-wrap">
-          <div className="seal-mark" aria-hidden="true">
-            獬豸
-          </div>
+          <a
+            href="#top"
+            className="seal-mark brand-home-link"
+            aria-label="xiezhi — back to top"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          >
+            <span>獬</span>
+            <span>豸</span>
+          </a>
           <div>
-            <h1 className="brand-title">xiezhi</h1>
+            <h1 className="brand-title">
+              <a
+                href="#top"
+                className="wordmark-link"
+                onClick={(e) => {
+                  e.preventDefault();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              >
+                xiezhi
+              </a>
+            </h1>
             <p className="brand-sub">
               Systematic Swing &amp; Capital-Preservation Engine · {universeLabel}
             </p>

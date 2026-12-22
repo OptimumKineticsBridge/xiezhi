@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" fill="#f5f2eb" />
+  <rect x="14" y="14" width="100" height="100" fill="#b83b2a" rx="4" />
+  <rect x="20" y="20" width="88" height="88" fill="none" stroke="#f5f2eb" stroke-opacity="0.7" stroke-width="2" rx="2" />
+  <text x="64" y="59" text-anchor="middle" font-family="'Noto Serif SC', 'Songti SC', serif" font-size="38" font-weight="700" fill="#f9f6ef">獬</text>
+  <text x="64" y="97" text-anchor="middle" font-family="'Noto Serif SC', 'Songti SC', serif" font-size="38" font-weight="700" fill="#f9f6ef">豸</text>
+</svg>

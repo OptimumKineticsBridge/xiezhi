@@ -1,4 +1,4 @@
-const SHELL_CACHE = "xiezhi-shell-v1";
+const SHELL_CACHE = "xiezhi-shell-v2";
 const DATA_CACHE = "xiezhi-data-v1";
 const DATA_ORIGIN = "https://raw.githubusercontent.com";
 const DATA_PREFIX = "/OptimumKineticsBridge/xiezhi-data/";
@@ -9,6 +9,7 @@ self.addEventListener("install", (event) => {
       cache.addAll([
         "/xiezhi/",
         "/xiezhi/index.html",
+        "/xiezhi/icon.svg",
         "/xiezhi/manifest.webmanifest",
         "/xiezhi/icons/icon-192.png",
         "/xiezhi/icons/icon-512.png",
