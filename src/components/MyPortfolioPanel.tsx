@@ -853,6 +853,7 @@ export function MyPortfolioPanel({
                 <tr>
                   <th>Symbol</th>
                   <th className="num">Unrealized PnL</th>
+                  <th className="num">Xiezhi Signal</th>
                   <th>Asset Class</th>
                   <th className="num">Units / Qty</th>
                   <th className="num">Entry → Last</th>
@@ -866,6 +867,11 @@ export function MyPortfolioPanel({
                 {summary.positions.map((item) => {
                   const p = item.pos;
                   const isClosing = closingId === p.id;
+                  const snap = p.mfSchemeCode ? undefined : bundle.universe_snapshot[p.symbol];
+                  const showEquitySignal =
+                    item.xiezhiConfidence !== null &&
+                    (!snap?.asset_class || snap.asset_class === "equity_swing");
+                  const sigVal = showEquitySignal ? item.xiezhiConfidence : null;
                   return (
                     <tr key={p.id}>
                       <td className="cell-symbol">
@@ -898,6 +904,28 @@ export function MyPortfolioPanel({
                       >
                         {item.unrealizedPnlInr >= 0 ? "+" : ""}
                         {formatInr(item.unrealizedPnlInr)} ({fmtSignedPct(item.unrealizedPnlPct)})
+                      </td>
+                      <td data-label="Xiezhi Signal" className="num">
+                        {sigVal !== null ? (
+                          <span className="sig-row">
+                            <strong
+                              className={
+                                sigVal >= 8 ? "pos" : sigVal <= 1 ? "neg" : "metal"
+                              }
+                            >
+                              {sigVal > 0 ? `+${sigVal.toFixed(1)}` : sigVal.toFixed(1)}
+                            </strong>
+                            {sigVal <= 1 ? (
+                              <span className="warn-pill">EXIT</span>
+                            ) : sigVal < 8 ? (
+                              <span className="guard-pill warn">WEAK</span>
+                            ) : (
+                              <span className="guard-pill ok">HOLD</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
                       </td>
                       <td data-label="Asset Class">
                         <span className="reason-pill">{ASSET_CLASS_LABELS[p.assetClass]}</span>

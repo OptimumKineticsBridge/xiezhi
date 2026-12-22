@@ -974,3 +974,9 @@ body {
 .mf-hit-btn:hover {
   background: var(--surface-alt);
 }
+
+.sig-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
