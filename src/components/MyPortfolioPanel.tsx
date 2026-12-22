@@ -566,17 +566,17 @@ export function MyPortfolioPanel({
       {tab === "holdings" ? (
         summary.positions.length > 0 ? (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table ledger-table">
               <thead>
                 <tr>
                   <th>Symbol</th>
-                  <th>Source</th>
+                  <th className="num">Unrealized PnL</th>
+                  <th className="num">Xiezhi Conf</th>
                   <th className="num">Shares</th>
                   <th className="num">Entry → Last</th>
                   <th className="num">Trail Stop (Dist)</th>
                   <th className="num">Value (Wt)</th>
-                  <th className="num">Unrealized PnL</th>
-                  <th className="num">Xiezhi Conf</th>
+                  <th>Source</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -586,7 +586,7 @@ export function MyPortfolioPanel({
                   const isClosing = closingId === p.id;
                   return (
                     <tr key={p.id}>
-                      <td>
+                      <td className="cell-symbol">
                         <a
                           className="ticker-link"
                           href={tradingViewChartUrl(p.symbol)}
@@ -599,31 +599,36 @@ export function MyPortfolioPanel({
                           <span className="warn-pill">STOP HIT</span>
                         ) : null}
                       </td>
-                      <td>
-                        <span className="reason-pill">{p.source}</span>
-                      </td>
-                      <td className="num">{p.shares}</td>
-                      <td className="num">
-                        {fmtPrice(p.entryPrice)} → {fmtPrice(item.lastPrice)}
-                      </td>
-                      <td className="num">
-                        {fmtPrice(item.stopPrice)}{" "}
-                        <span className="muted">(-{item.distToStopPct.toFixed(1)}%)</span>
-                      </td>
-                      <td className="num">
-                        {formatInr(item.marketValueInr)}{" "}
-                        <span className="muted">({item.weightPct.toFixed(1)}%)</span>
-                      </td>
-                      <td className={`num ${item.unrealizedPnlInr >= 0 ? "pos" : "neg"}`}>
+                      <td
+                        data-label="Unrealized PnL"
+                        className={`num cell-primary ${item.unrealizedPnlInr >= 0 ? "pos" : "neg"}`}
+                      >
                         {item.unrealizedPnlInr >= 0 ? "+" : ""}
                         {formatInr(item.unrealizedPnlInr)} ({fmtSignedPct(item.unrealizedPnlPct)})
                       </td>
-                      <td className="num">
+                      <td data-label="Xiezhi Conf" className="num">
                         {item.xiezhiConfidence !== null
                           ? item.xiezhiConfidence.toFixed(1)
                           : "—"}
                       </td>
-                      <td>
+                      <td data-label="Shares" className="num">
+                        {p.shares}
+                      </td>
+                      <td data-label="Entry → Last" className="num">
+                        {fmtPrice(p.entryPrice)} → {fmtPrice(item.lastPrice)}
+                      </td>
+                      <td data-label="Trail Stop" className="num">
+                        {fmtPrice(item.stopPrice)}{" "}
+                        <span className="muted">(-{item.distToStopPct.toFixed(1)}%)</span>
+                      </td>
+                      <td data-label="Value (Weight)" className="num">
+                        {formatInr(item.marketValueInr)}{" "}
+                        <span className="muted">({item.weightPct.toFixed(1)}%)</span>
+                      </td>
+                      <td data-label="Source">
+                        <span className="reason-pill">{p.source}</span>
+                      </td>
+                      <td className="cell-action">
                         {isClosing ? (
                           <span className="inline-close">
                             <input
@@ -713,17 +718,17 @@ export function MyPortfolioPanel({
       {tab === "signals" ? (
         state.externalSignals.length > 0 ? (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table ledger-table">
               <thead>
                 <tr>
                   <th>Symbol</th>
-                  <th>Source</th>
                   <th className="num">Ext Conf</th>
                   <th className="num">Xiezhi Conf</th>
-                  <th className="num">Ref Price</th>
-                  <th className="num">Stop Price</th>
                   <th className="num">Sized Qty / Outlay</th>
                   <th>Guardrail Check</th>
+                  <th className="num">Ref Price</th>
+                  <th className="num">Stop Price</th>
+                  <th>Source</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -747,7 +752,7 @@ export function MyPortfolioPanel({
                     sizing.suggestedShares > 0 ? sizing.suggestedShares : sizing.unblockedShares;
                   return (
                     <tr key={sig.id}>
-                      <td>
+                      <td className="cell-symbol">
                         <a
                           className="ticker-link"
                           href={tradingViewChartUrl(sig.symbol)}
@@ -757,27 +762,13 @@ export function MyPortfolioPanel({
                           {sig.symbol} ↗
                         </a>
                       </td>
-                      <td>
-                        <span className="reason-pill">{sig.source}</span>
+                      <td data-label="Ext Conf" className="num cell-primary">
+                        <strong>{sig.confidence.toFixed(1)}</strong>
                       </td>
-                      <td className="num">{sig.confidence.toFixed(1)}</td>
-                      <td className="num">
+                      <td data-label="Xiezhi Conf" className="num">
                         {snap ? snap.confidence.toFixed(1) : <span className="muted">—</span>}
                       </td>
-                      <td className="num">
-                        {sizing.price !== null ? fmtPrice(sizing.price) : "Missing"}
-                      </td>
-                      <td className="num">
-                        {sizing.stopPrice !== null ? (
-                          <>
-                            {fmtPrice(sizing.stopPrice)}{" "}
-                            <span className="muted">(-{sizing.stopPct.toFixed(1)}%)</span>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="num">
+                      <td data-label="Sized Qty / Outlay" className="num">
                         {sizing.suggestedShares > 0 ? (
                           <>
                             <strong>{sizing.suggestedShares} sh</strong> ·{" "}
@@ -791,7 +782,7 @@ export function MyPortfolioPanel({
                           "0 sh"
                         )}
                       </td>
-                      <td>
+                      <td data-label="Guardrail">
                         <span
                           className={
                             sizing.status === "READY" ? "guard-pill ok" : "guard-pill warn"
@@ -801,7 +792,23 @@ export function MyPortfolioPanel({
                           {sizing.status === "READY" ? "READY" : sizing.status.replace(/_/g, " ")}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Ref Price" className="num">
+                        {sizing.price !== null ? fmtPrice(sizing.price) : "Missing"}
+                      </td>
+                      <td data-label="Stop Price" className="num">
+                        {sizing.stopPrice !== null ? (
+                          <>
+                            {fmtPrice(sizing.stopPrice)}{" "}
+                            <span className="muted">(-{sizing.stopPct.toFixed(1)}%)</span>
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td data-label="Source">
+                        <span className="reason-pill">{sig.source}</span>
+                      </td>
+                      <td className="cell-action">
                         <span className="inline-close">
                           <button
                             type="button"
@@ -864,23 +871,23 @@ export function MyPortfolioPanel({
       {tab === "journal" ? (
         state.closedTrades.length > 0 ? (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table ledger-table">
               <thead>
                 <tr>
                   <th>Symbol</th>
-                  <th>Source</th>
-                  <th>Entry → Exit</th>
-                  <th className="num">Shares</th>
-                  <th className="num">Entry → Exit Px</th>
                   <th className="num">Net Return</th>
                   <th className="num">Realized PnL</th>
+                  <th className="num">Shares</th>
+                  <th className="num">Entry → Exit Px</th>
+                  <th>Entry → Exit</th>
                   <th>Reason</th>
+                  <th>Source</th>
                 </tr>
               </thead>
               <tbody>
                 {state.closedTrades.map((tr) => (
                   <tr key={tr.id}>
-                    <td>
+                    <td className="cell-symbol">
                       <a
                         className="ticker-link"
                         href={tradingViewChartUrl(tr.symbol)}
@@ -890,25 +897,33 @@ export function MyPortfolioPanel({
                         {tr.symbol} ↗
                       </a>
                     </td>
-                    <td>
-                      <span className="reason-pill">{tr.source}</span>
-                    </td>
-                    <td className="mono">
-                      {tr.entryDate} → {tr.exitDate}
-                    </td>
-                    <td className="num">{tr.shares}</td>
-                    <td className="num">
-                      {fmtPrice(tr.entryPrice)} → {fmtPrice(tr.exitPrice)}
-                    </td>
-                    <td className={`num ${tr.netRetPct >= 0 ? "pos" : "neg"}`}>
+                    <td
+                      data-label="Net Return"
+                      className={`num cell-primary ${tr.netRetPct >= 0 ? "pos" : "neg"}`}
+                    >
                       {fmtSignedPct(tr.netRetPct)}
                     </td>
-                    <td className={`num ${tr.realizedPnlInr >= 0 ? "pos" : "neg"}`}>
+                    <td
+                      data-label="Realized PnL"
+                      className={`num ${tr.realizedPnlInr >= 0 ? "pos" : "neg"}`}
+                    >
                       {tr.realizedPnlInr >= 0 ? "+" : ""}
                       {formatInr(tr.realizedPnlInr)}
                     </td>
-                    <td>
+                    <td data-label="Shares" className="num">
+                      {tr.shares}
+                    </td>
+                    <td data-label="Entry → Exit Px" className="num">
+                      {fmtPrice(tr.entryPrice)} → {fmtPrice(tr.exitPrice)}
+                    </td>
+                    <td data-label="Dates" className="mono">
+                      {tr.entryDate} → {tr.exitDate}
+                    </td>
+                    <td data-label="Reason">
                       <span className="reason-pill">{tr.reason}</span>
+                    </td>
+                    <td data-label="Source">
+                      <span className="reason-pill">{tr.source}</span>
                     </td>
                   </tr>
                 ))}

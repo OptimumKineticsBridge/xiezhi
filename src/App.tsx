@@ -563,25 +563,25 @@ export function App() {
             {ledgerTab === "open" ? (
               filteredOpen.length > 0 ? (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="data-table ledger-table">
                     <thead>
                       <tr>
                         <th>Symbol</th>
-                        <th>Sector</th>
-                        <th>Entry Date</th>
-                        <th className="num">Hold</th>
-                        <th className="num">Entry</th>
+                        <th className="num">Unrealized</th>
+                        <th className="num">Forecast</th>
                         <th className="num">Last</th>
                         <th className="num">Stop Price (Dist)</th>
                         <th className="num">Weight</th>
-                        <th className="num">Unrealized</th>
-                        <th className="num">Forecast</th>
+                        <th className="num">Entry</th>
+                        <th className="num">Hold</th>
+                        <th>Entry Date</th>
+                        <th>Sector</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredOpen.map((pos) => (
                         <tr key={`${pos.symbol}-${pos.entry_date}`}>
-                          <td>
+                          <td className="cell-symbol">
                             <a
                               className="ticker-link"
                               href={tradingViewChartUrl(pos.symbol)}
@@ -592,22 +592,37 @@ export function App() {
                               {pos.symbol} ↗
                             </a>
                           </td>
-                          <td className="sector-cell" title={pos.sector}>
-                            {pos.sector}
+                          <td
+                            data-label="Unrealized"
+                            className={`num cell-primary ${pos.pnl_pct >= 0 ? "pos" : "neg"}`}
+                          >
+                            {fmtSignedPct(pos.pnl_pct)}
                           </td>
-                          <td className="mono">{pos.entry_date}</td>
-                          <td className="num">{pos.hold_days}d</td>
-                          <td className="num">{fmtPrice(pos.entry_close)}</td>
-                          <td className="num">{fmtPrice(pos.last_close)}</td>
-                          <td className="num">
+                          <td data-label="Forecast" className="num">
+                            {pos.forecast.toFixed(1)}
+                          </td>
+                          <td data-label="Last" className="num">
+                            {fmtPrice(pos.last_close)}
+                          </td>
+                          <td data-label="Stop Price" className="num">
                             {fmtPrice(pos.stop_price)}{" "}
                             <span className="muted">(-{pos.stop_pct.toFixed(1)}%)</span>
                           </td>
-                          <td className="num">{pos.weight_pct.toFixed(2)}%</td>
-                          <td className={`num ${pos.pnl_pct >= 0 ? "pos" : "neg"}`}>
-                            {fmtSignedPct(pos.pnl_pct)}
+                          <td data-label="Weight" className="num">
+                            {pos.weight_pct.toFixed(2)}%
                           </td>
-                          <td className="num">{pos.forecast.toFixed(1)}</td>
+                          <td data-label="Entry" className="num">
+                            {fmtPrice(pos.entry_close)}
+                          </td>
+                          <td data-label="Hold" className="num">
+                            {pos.hold_days}d
+                          </td>
+                          <td data-label="Entry Date" className="mono">
+                            {pos.entry_date}
+                          </td>
+                          <td data-label="Sector" className="sector-cell cell-wide" title={pos.sector}>
+                            {pos.sector}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -621,24 +636,24 @@ export function App() {
             {ledgerTab === "closed" ? (
               filteredClosed.length > 0 ? (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="data-table ledger-table">
                     <thead>
                       <tr>
                         <th>Symbol</th>
-                        <th>Sector</th>
-                        <th>Entry</th>
-                        <th>Exit</th>
+                        <th className="num">Net Return</th>
+                        <th>Exit Reason</th>
                         <th className="num">Entry Px</th>
                         <th className="num">Exit Px</th>
                         <th className="num">Hold</th>
-                        <th className="num">Net Return</th>
-                        <th>Exit Reason</th>
+                        <th>Entry</th>
+                        <th>Exit</th>
+                        <th>Sector</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredClosed.map((tr) => (
                         <tr key={`${tr.symbol}-${tr.entry_date}-${tr.exit_date}`}>
-                          <td>
+                          <td className="cell-symbol">
                             <a
                               className="ticker-link"
                               href={tradingViewChartUrl(tr.symbol)}
@@ -648,19 +663,32 @@ export function App() {
                               {tr.symbol} ↗
                             </a>
                           </td>
-                          <td className="sector-cell" title={tr.sector}>
-                            {tr.sector}
-                          </td>
-                          <td className="mono">{tr.entry_date}</td>
-                          <td className="mono">{tr.exit_date}</td>
-                          <td className="num">{fmtPrice(tr.entry_close)}</td>
-                          <td className="num">{fmtPrice(tr.exit_close)}</td>
-                          <td className="num">{tr.hold_days}d</td>
-                          <td className={`num ${tr.net_ret_pct >= 0 ? "pos" : "neg"}`}>
+                          <td
+                            data-label="Net Return"
+                            className={`num cell-primary ${tr.net_ret_pct >= 0 ? "pos" : "neg"}`}
+                          >
                             {fmtSignedPct(tr.net_ret_pct)}
                           </td>
-                          <td>
+                          <td data-label="Exit Reason">
                             <span className="reason-pill">{tr.reason.replace(/_/g, " ")}</span>
+                          </td>
+                          <td data-label="Entry Px" className="num">
+                            {fmtPrice(tr.entry_close)}
+                          </td>
+                          <td data-label="Exit Px" className="num">
+                            {fmtPrice(tr.exit_close)}
+                          </td>
+                          <td data-label="Hold" className="num">
+                            {tr.hold_days}d
+                          </td>
+                          <td data-label="Entry Date" className="mono">
+                            {tr.entry_date}
+                          </td>
+                          <td data-label="Exit Date" className="mono">
+                            {tr.exit_date}
+                          </td>
+                          <td data-label="Sector" className="sector-cell cell-wide" title={tr.sector}>
+                            {tr.sector}
                           </td>
                         </tr>
                       ))}
@@ -675,15 +703,15 @@ export function App() {
             {ledgerTab === "signals" ? (
               filteredSignals.length > 0 ? (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="data-table ledger-table">
                     <thead>
                       <tr>
                         <th>Symbol</th>
-                        <th>Sector</th>
-                        <th className="num">Close</th>
                         <th className="num">Confidence (-20..+20)</th>
+                        <th className="num">Close</th>
                         <th className="num">Ann. Vol</th>
                         <th className="num">20d Turnover</th>
+                        <th>Sector</th>
                         <th>Action</th>
                       </tr>
                     </thead>
@@ -692,7 +720,7 @@ export function App() {
                         const pct = Math.min(100, Math.max(0, (sig.confidence / 20) * 100));
                         return (
                           <tr key={sig.symbol}>
-                            <td>
+                            <td className="cell-symbol">
                               <a
                                 className="ticker-link"
                                 href={tradingViewChartUrl(sig.symbol)}
@@ -702,11 +730,7 @@ export function App() {
                                 {sig.symbol} ↗
                               </a>
                             </td>
-                            <td className="sector-cell" title={sig.sector}>
-                              {sig.sector}
-                            </td>
-                            <td className="num">{fmtPrice(sig.close)}</td>
-                            <td className="num">
+                            <td data-label="Confidence (-20..+20)" className="num cell-primary">
                               <span className="conf-meter">
                                 <span className="conf-bar-bg">
                                   <span
@@ -717,9 +741,19 @@ export function App() {
                                 <strong>{sig.confidence.toFixed(1)}</strong>
                               </span>
                             </td>
-                            <td className="num">{sig.ann_vol_pct.toFixed(1)}%</td>
-                            <td className="num">₹{sig.turnover_20d_cr.toFixed(1)} Cr</td>
-                            <td>
+                            <td data-label="Close" className="num">
+                              {fmtPrice(sig.close)}
+                            </td>
+                            <td data-label="Ann. Vol" className="num">
+                              {sig.ann_vol_pct.toFixed(1)}%
+                            </td>
+                            <td data-label="20d Turnover" className="num">
+                              ₹{sig.turnover_20d_cr.toFixed(1)} Cr
+                            </td>
+                            <td data-label="Sector" className="sector-cell cell-wide" title={sig.sector}>
+                              {sig.sector}
+                            </td>
+                            <td className="cell-action">
                               <button
                                 type="button"
                                 className="fit-btn"

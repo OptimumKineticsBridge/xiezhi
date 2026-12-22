@@ -820,3 +820,90 @@ body {
 .guard-pill.warn {
   color: var(--amber);
 }
+
+/* Sticky first column for narrow desktop/tablet table scrolling */
+@media (min-width: 641px) {
+  .ledger-table th:first-child,
+  .ledger-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 1;
+  }
+}
+
+/* Mobile Card Layout: Symbol + Signal/Return locked side-by-side with zero horizontal scroll */
+@media (max-width: 640px) {
+  .ledger-table thead {
+    display: none;
+  }
+  .ledger-table,
+  .ledger-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .ledger-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px 12px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+  .ledger-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    min-width: 0;
+    text-align: left !important;
+  }
+  .ledger-table td[data-label]::before {
+    content: attr(data-label);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .ledger-table td.cell-symbol {
+    grid-column: 1;
+    align-self: center;
+  }
+  .ledger-table td.cell-symbol .ticker-link {
+    font-size: 13.5px;
+  }
+  .ledger-table td.cell-primary {
+    grid-column: 2;
+    align-items: flex-end;
+    text-align: right !important;
+    align-self: center;
+  }
+  .ledger-table td.cell-primary .conf-meter {
+    justify-content: flex-end;
+  }
+  .ledger-table td.sector-cell {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .ledger-table td.cell-wide {
+    grid-column: 1 / -1;
+  }
+  .ledger-table td.cell-action {
+    grid-column: 1 / -1;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .inline-close {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
