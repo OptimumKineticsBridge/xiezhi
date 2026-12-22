@@ -17,6 +17,11 @@ import type { ProfileKey, XiezhiBundle } from "./types";
 type ThemeMode = "paper" | "ink";
 type LedgerTab = "open" | "closed" | "signals";
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 const THEME_STORAGE_KEY = "xiezhi:theme:v1";
 
 function getInitialTheme(): ThemeMode {
@@ -55,6 +60,21 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [myBook, setMyBook] = useState<MyBookState>(loadMyBookFromStorage);
   const [prefillSignal, setPrefillSignal] = useState<PrefillSignalRequest | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
 
   const handleBookChange = (next: MyBookState) => {
     setMyBook(next);
@@ -181,6 +201,19 @@ export function App() {
           >
             {theme === "paper" ? "Ink" : "Paper"}
           </button>
+          {installPrompt ? (
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={() => {
+                const ev = installPrompt;
+                setInstallPrompt(null);
+                ev.prompt().catch(() => {});
+              }}
+            >
+              Install App
+            </button>
+          ) : null}
         </div>
       </header>
 

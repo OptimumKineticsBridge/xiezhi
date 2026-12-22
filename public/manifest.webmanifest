@@ -1,0 +1,32 @@
+{
+  "id": "/xiezhi/",
+  "name": "xiezhi 獬豸 — Systematic Swing & Risk Engine",
+  "short_name": "xiezhi",
+  "description": "Rule-driven NSE Mainboard equity swing, capital-preservation cash shield, and browser-local risk sizer.",
+  "start_url": "/xiezhi/",
+  "scope": "/xiezhi/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f2eb",
+  "theme_color": "#f5f2eb",
+  "icons": [
+    {
+      "src": "/xiezhi/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/xiezhi/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/xiezhi/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
