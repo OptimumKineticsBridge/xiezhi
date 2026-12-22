@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { tradingViewChartUrl } from "../chartUrl";
 import {
+  fetchMutualFundNav,
+  searchMutualFunds,
+  type MfNavQuote,
+  type MfSearchHit,
+} from "../mfApi";
+import {
+  ASSET_CLASS_LABELS,
+  applyMfQuotesToState,
   bookPositionIntoState,
   closePositionInState,
   computeRiskBudgetSizing,
@@ -13,7 +21,7 @@ import {
   type ExternalSignal,
   type MyBookState,
 } from "../myBook";
-import type { ProfileBundle, ProfileKey, XiezhiBundle } from "../types";
+import type { AssetClass, ProfileBundle, ProfileKey, XiezhiBundle } from "../types";
 
 export interface PrefillSignalRequest {
   symbol: string;
@@ -59,7 +67,10 @@ export function MyPortfolioPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Add Holding form state
+  const [holdingKind, setHoldingKind] = useState<"exchange" | "mf">("exchange");
   const [posSymbol, setPosSymbol] = useState("");
+  const [posAssetClass, setPosAssetClass] = useState<AssetClass>("equity_swing");
+  const [posAssetManual, setPosAssetManual] = useState(false);
   const [posShares, setPosShares] = useState("10");
   const [posEntryPrice, setPosEntryPrice] = useState("");
   const [posEntryDate, setPosEntryDate] = useState(bundle.last_market_date);
@@ -67,6 +78,14 @@ export function MyPortfolioPanel({
   const [posManualLast, setPosManualLast] = useState("");
   const [posSource, setPosSource] = useState("External");
   const [posDeductCash, setPosDeductCash] = useState(false);
+
+  // Mutual Fund search & EOD refresh state
+  const [mfQuery, setMfQuery] = useState("");
+  const [mfSearching, setMfSearching] = useState(false);
+  const [mfHits, setMfHits] = useState<MfSearchHit[]>([]);
+  const [mfSelected, setMfSelected] = useState<MfNavQuote | null>(null);
+  const [mfError, setMfError] = useState<string | null>(null);
+  const [mfRefreshing, setMfRefreshing] = useState(false);
 
   // Inline Close Position state
   const [closingId, setClosingId] = useState<string | null>(null);
@@ -103,7 +122,52 @@ export function MyPortfolioPanel({
   const posSnap = bundle.universe_snapshot[normalizeSymbol(posSymbol)];
   const sigSnap = bundle.universe_snapshot[normalizeSymbol(sigSymbol)];
   const universeLabel =
-    bundle.universe === "nifty500" ? "NIFTY 500" : "NSE Mainboard";
+    bundle.universe === "nifty500" ? "NIFTY 500" : "NSE Mainboard / ETFs";
+  const mfCount = useMemo(
+    () => state.positions.filter((p) => Boolean(p.mfSchemeCode)).length,
+    [state.positions],
+  );
+
+  useEffect(() => {
+    if (holdingKind !== "exchange" || posAssetManual) return;
+    if (posSnap?.asset_class) {
+      setPosAssetClass(posSnap.asset_class);
+    } else {
+      setPosAssetClass("equity_swing");
+    }
+  }, [holdingKind, posSnap, posAssetManual]);
+
+  const refreshAllMfNavs = async () => {
+    const codes = Array.from(
+      new Set(
+        state.positions
+          .map((p) => p.mfSchemeCode)
+          .filter((c): c is string => Boolean(c)),
+      ),
+    );
+    if (codes.length === 0) return;
+    setMfRefreshing(true);
+    try {
+      const results = await Promise.all(codes.map((c) => fetchMutualFundNav(c).catch(() => null)));
+      const quotes: Record<string, { nav: number; navDate: string }> = {};
+      for (const q of results) {
+        if (q) quotes[q.schemeCode] = { nav: q.nav, navDate: q.navDate };
+      }
+      if (Object.keys(quotes).length > 0) {
+        onChangeState(applyMfQuotesToState(state, quotes));
+      }
+    } finally {
+      setMfRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (mfCount > 0) {
+      refreshAllMfNavs().catch(() => {});
+    }
+    // Refresh MF EOD NAVs once on initial mount when MF holdings exist
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleApplyCash = (e: FormEvent) => {
     e.preventDefault();
@@ -112,8 +176,83 @@ export function MyPortfolioPanel({
     onChangeState({ ...state, cashInr: Math.round(val * 100) / 100 });
   };
 
+  const handleMfSearch = async () => {
+    setMfError(null);
+    setMfSearching(true);
+    try {
+      const hits = await searchMutualFunds(mfQuery);
+      setMfHits(hits);
+      if (hits.length === 0) {
+        setMfError("No AMFI scheme matched. Try shorter keywords (e.g. 'Parag Parikh Liquid').");
+      }
+    } catch (err: unknown) {
+      setMfError(err instanceof Error ? err.message : "MF lookup failed.");
+    } finally {
+      setMfSearching(false);
+    }
+  };
+
+  const handleSelectMf = async (hit: MfSearchHit) => {
+    setMfError(null);
+    setMfSearching(true);
+    try {
+      const quote = await fetchMutualFundNav(hit.schemeCode);
+      if (!quote) {
+        setMfError(`No active NAV found for scheme ${hit.schemeCode}.`);
+        return;
+      }
+      setMfSelected(quote);
+      setPosAssetClass(quote.inferredAssetClass);
+      setPosAssetManual(false);
+      setPosEntryPrice(quote.nav.toFixed(2));
+      setPosStopPct(quote.inferredAssetClass === "equity_swing" ? "8" : "0");
+      setMfHits([]);
+    } catch (err: unknown) {
+      setMfError(err instanceof Error ? err.message : "Failed to fetch scheme NAV.");
+    } finally {
+      setMfSearching(false);
+    }
+  };
+
   const handleAddPosition = (e: FormEvent) => {
     e.preventDefault();
+    if (holdingKind === "mf") {
+      if (!mfSelected) return;
+      const units = Number(posShares);
+      const entryNav = Number(posEntryPrice || mfSelected.nav);
+      if (!Number.isFinite(units) || units <= 0 || !Number.isFinite(entryNav) || entryNav <= 0) {
+        return;
+      }
+      const stopPct = posStopPct.trim() ? Number(posStopPct) : 0;
+      onChangeState(
+        bookPositionIntoState(
+          state,
+          {
+            symbol: mfSelected.schemeName,
+            sector: mfSelected.schemeCategory || "Mutual Fund",
+            assetClass: posAssetClass,
+            mfSchemeCode: mfSelected.schemeCode,
+            mfNavDate: mfSelected.navDate,
+            shares: units,
+            entryPrice: entryNav,
+            entryDate: posEntryDate || bundle.last_market_date,
+            stopPct: Number.isFinite(stopPct) && stopPct > 0 ? stopPct : 0,
+            manualLastPrice: mfSelected.nav,
+            source: "AMFI MF",
+          },
+          0,
+          posDeductCash,
+        ),
+      );
+      setMfSelected(null);
+      setMfQuery("");
+      setPosEntryPrice("");
+      setPosStopPct("");
+      setPosAssetManual(false);
+      setShowAddPos(false);
+      return;
+    }
+
     const sym = normalizeSymbol(posSymbol);
     if (!sym) return;
     const shares = Math.floor(Number(posShares));
@@ -121,21 +260,24 @@ export function MyPortfolioPanel({
     if (!Number.isFinite(shares) || shares < 1 || !Number.isFinite(entryPrice) || entryPrice <= 0) {
       return;
     }
-    const stopPct = Number(posStopPct || posSnap?.stop_pct || 8);
+    const defaultStop =
+      posAssetClass === "liquid_reserve" ? 0 : (posSnap?.stop_pct ?? 8);
+    const stopPct = posStopPct.trim() ? Number(posStopPct) : defaultStop;
     const manualLast = posManualLast.trim() ? Number(posManualLast) : null;
     onChangeState(
       bookPositionIntoState(
         state,
         {
           symbol: sym,
-          sector: posSnap?.sector ?? "Other",
+          sector: posSnap?.sector ?? ASSET_CLASS_LABELS[posAssetClass],
+          assetClass: posAssetClass,
           shares,
           entryPrice,
           entryDate: posEntryDate || bundle.last_market_date,
-          stopPct: Number.isFinite(stopPct) && stopPct > 0 ? stopPct : 8,
+          stopPct: Number.isFinite(stopPct) && stopPct >= 0 ? stopPct : defaultStop,
           manualLastPrice:
             manualLast !== null && Number.isFinite(manualLast) && manualLast > 0 ? manualLast : null,
-          source: posSource,
+          source: posSnap?.asset_class ? "NSE ETF" : posSource,
         },
         bundle.cost_assumption_bps,
         posDeductCash,
@@ -145,6 +287,7 @@ export function MyPortfolioPanel({
     setPosEntryPrice("");
     setPosStopPct("");
     setPosManualLast("");
+    setPosAssetManual(false);
     setShowAddPos(false);
   };
 
@@ -233,6 +376,16 @@ export function MyPortfolioPanel({
           <button type="button" className="fit-btn" onClick={handleExportJson}>
             Export JSON
           </button>
+          {mfCount > 0 ? (
+            <button
+              type="button"
+              className="fit-btn"
+              disabled={mfRefreshing}
+              onClick={() => refreshAllMfNavs()}
+            >
+              {mfRefreshing ? "Refreshing MF..." : "Refresh MF NAVs"}
+            </button>
+          ) : null}
           <button
             type="button"
             className="fit-btn"
@@ -280,8 +433,11 @@ export function MyPortfolioPanel({
             </span>
             <span>
               Equity: <strong className="pos">{formatInr(summary.equityValueInr)}</strong> (
-              {summary.equityPct.toFixed(1)}%) · Liquid Reserve:{" "}
-              <strong>{formatInr(summary.liquidCashInr)}</strong> ({summary.liquidPct.toFixed(1)}%)
+              {summary.equityPct.toFixed(1)}%) · Metals:{" "}
+              <strong className="metal">{formatInr(summary.metalsValueInr)}</strong> (
+              {summary.metalsPct.toFixed(1)}%) · Liquid Reserve:{" "}
+              <strong>{formatInr(summary.totalLiquidReserveInr)}</strong> (
+              {summary.liquidPct.toFixed(1)}%)
             </span>
           </div>
           <div className="alloc-track" aria-hidden="true">
@@ -290,13 +446,23 @@ export function MyPortfolioPanel({
               style={{ width: `${Math.min(100, Math.max(0, summary.equityPct))}%` }}
             />
             <div
+              className="alloc-metal"
+              style={{ width: `${Math.min(100, Math.max(0, summary.metalsPct))}%` }}
+            />
+            <div
               className="alloc-bond"
               style={{ width: `${Math.min(100, Math.max(0, summary.liquidPct))}%` }}
             />
           </div>
           <div className="alloc-sub">
             <span>
-              Open Heat:{" "}
+              Free Cash: <strong>{formatInr(summary.liquidCashInr)}</strong>
+              {summary.liquidInstrumentsInr > 0
+                ? ` · Liquid ETFs/MFs: ${formatInr(summary.liquidInstrumentsInr)}`
+                : ""}
+            </span>
+            <span>
+              Equity Open Heat:{" "}
               <strong
                 className={
                   profile.max_open_risk_pct !== null &&
@@ -386,37 +552,135 @@ export function MyPortfolioPanel({
 
       {tab === "holdings" && showAddPos ? (
         <form className="inline-form" onSubmit={handleAddPosition}>
+          <div className="panel-head" style={{ marginBottom: 12 }}>
+            <div className="segmented" role="tablist" aria-label="Holding instrument type">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={holdingKind === "exchange"}
+                className={holdingKind === "exchange" ? "seg-btn active" : "seg-btn"}
+                onClick={() => {
+                  setHoldingKind("exchange");
+                  setPosAssetManual(false);
+                }}
+              >
+                Stock / NSE ETF
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={holdingKind === "mf"}
+                className={holdingKind === "mf" ? "seg-btn active" : "seg-btn"}
+                onClick={() => {
+                  setHoldingKind("mf");
+                  setPosAssetManual(false);
+                }}
+              >
+                Mutual Fund (AMFI)
+              </button>
+            </div>
+          </div>
+
+          {holdingKind === "mf" ? (
+            <div className="mf-lookup-box">
+              <div className="mf-search-row">
+                <input
+                  className="filter-input"
+                  placeholder="Search AMFI fund (e.g. Parag Parikh Liquid, HDFC Gold)..."
+                  value={mfQuery}
+                  onChange={(e) => setMfQuery(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="fit-btn"
+                  disabled={mfSearching || mfQuery.trim().length < 2}
+                  onClick={handleMfSearch}
+                >
+                  {mfSearching ? "Searching..." : "Find Scheme"}
+                </button>
+              </div>
+              {mfError ? <div className="muted mono">{mfError}</div> : null}
+              {mfHits.length > 0 ? (
+                <div className="mf-results">
+                  {mfHits.map((hit) => (
+                    <button
+                      type="button"
+                      key={hit.schemeCode}
+                      className="mf-hit-btn"
+                      onClick={() => handleSelectMf(hit)}
+                    >
+                      <span>{hit.schemeName}</span>
+                      <span className="muted mono">#{hit.schemeCode}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {mfSelected ? (
+                <div className="mono" style={{ fontSize: 12 }}>
+                  Selected: <strong>{mfSelected.schemeName}</strong> · Latest NAV ₹
+                  {mfSelected.nav.toFixed(4)} ({mfSelected.navDate})
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="form-grid">
+            {holdingKind === "exchange" ? (
+              <label>
+                Ticker (Stock or NSE ETF)
+                <input
+                  required
+                  className="filter-input"
+                  placeholder="e.g. RELIANCE, LIQUIDCASE, GOLDBEES"
+                  value={posSymbol}
+                  onChange={(e) => setPosSymbol(e.target.value)}
+                />
+              </label>
+            ) : null}
             <label>
-              Ticker (NSE)
-              <input
-                required
+              Asset Class
+              <select
                 className="filter-input"
-                placeholder="e.g. RELIANCE"
-                value={posSymbol}
-                onChange={(e) => setPosSymbol(e.target.value)}
-              />
+                value={posAssetClass}
+                onChange={(e) => {
+                  setPosAssetClass(e.target.value as AssetClass);
+                  setPosAssetManual(true);
+                }}
+              >
+                <option value="equity_swing">Equity Swing</option>
+                <option value="equity_core">Equity Core / Index</option>
+                <option value="precious_metals">Metals (Gold / Silver)</option>
+                <option value="liquid_reserve">Liquid Reserve (Cash / Debt)</option>
+              </select>
             </label>
             <label>
-              Shares
+              {holdingKind === "mf" ? "Units" : "Shares"}
               <input
                 required
                 type="number"
-                min="1"
-                step="1"
+                min={holdingKind === "mf" ? "0.001" : "1"}
+                step={holdingKind === "mf" ? "0.001" : "1"}
                 className="filter-input"
                 value={posShares}
                 onChange={(e) => setPosShares(e.target.value)}
               />
             </label>
             <label>
-              Entry Price (₹)
+              {holdingKind === "mf" ? "Avg Purchase NAV (₹)" : "Entry Price (₹)"}
               <input
                 type="number"
-                min="0.05"
-                step="0.05"
+                min="0.001"
+                step="0.01"
                 className="filter-input"
-                placeholder={posSnap ? String(posSnap.close) : "Required"}
+                placeholder={
+                  holdingKind === "mf"
+                    ? mfSelected
+                      ? String(mfSelected.nav)
+                      : "Pick scheme above"
+                    : posSnap
+                      ? String(posSnap.close)
+                      : "Required"
+                }
                 value={posEntryPrice}
                 onChange={(e) => setPosEntryPrice(e.target.value)}
               />
@@ -431,46 +695,60 @@ export function MyPortfolioPanel({
               />
             </label>
             <label>
-              Stop % (5σ auto)
+              Stop % (0 = No Stop)
               <input
                 type="number"
-                min="1"
+                min="0"
                 max="50"
                 step="0.1"
                 className="filter-input"
-                placeholder={posSnap ? `${posSnap.stop_pct}%` : "8.0%"}
+                placeholder={
+                  posAssetClass === "liquid_reserve"
+                    ? "0% (Reserve)"
+                    : posSnap
+                      ? `${posSnap.stop_pct}%`
+                      : "8.0%"
+                }
                 value={posStopPct}
                 onChange={(e) => setPosStopPct(e.target.value)}
               />
             </label>
-            <label>
-              Source
-              <input
-                className="filter-input"
-                value={posSource}
-                onChange={(e) => setPosSource(e.target.value)}
-              />
-            </label>
-            <label>
-              Manual Last Price (outside feed)
-              <input
-                type="number"
-                min="0.05"
-                step="0.05"
-                className="filter-input"
-                placeholder={posSnap ? "Auto from EOD" : "Optional"}
-                value={posManualLast}
-                onChange={(e) => setPosManualLast(e.target.value)}
-              />
-            </label>
+            {holdingKind === "exchange" ? (
+              <>
+                <label>
+                  Source
+                  <input
+                    className="filter-input"
+                    value={posSource}
+                    onChange={(e) => setPosSource(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Manual Last Price (outside feed)
+                  <input
+                    type="number"
+                    min="0.05"
+                    step="0.05"
+                    className="filter-input"
+                    placeholder={posSnap ? "Auto from EOD" : "Optional"}
+                    value={posManualLast}
+                    onChange={(e) => setPosManualLast(e.target.value)}
+                  />
+                </label>
+              </>
+            ) : null}
           </div>
           <div className="form-foot">
             <span className="mono muted">
-              {posSnap
-                ? `Matched ${universeLabel}: ${posSnap.sector} · EOD ₹${posSnap.close.toFixed(2)} · 5σ Stop ${posSnap.stop_pct}% · Xiezhi Conf ${posSnap.confidence.toFixed(1)}`
-                : posSymbol.trim()
-                  ? `Symbol outside ${universeLabel} feed — enter Entry Price / Manual Last Price manually.`
-                  : `Enter an NSE ticker to auto-resolve ${universeLabel} EOD price and 5σ stop.`}
+              {holdingKind === "mf"
+                ? mfSelected
+                  ? `AMFI #${mfSelected.schemeCode} · Auto-mapped to ${ASSET_CLASS_LABELS[posAssetClass]}. EOD NAVs refresh via mfapi.in.`
+                  : "Search and select any AMFI scheme above to pull today's official NAV."
+                : posSnap
+                  ? `Matched ${universeLabel} (${ASSET_CLASS_LABELS[posSnap.asset_class ?? "equity_swing"]}): EOD ₹${posSnap.close.toFixed(2)} · 5σ Stop ${posSnap.stop_pct}%`
+                  : posSymbol.trim()
+                    ? `Symbol outside ${universeLabel} feed — enter Entry Price / Manual Last Price manually.`
+                    : `Enter an NSE stock or ETF (e.g. LIQUIDCASE, GOLDBEES, NIFTYBEES) to auto-resolve EOD price.`}
             </span>
             <div className="form-foot-right">
               <label className="check-label">
@@ -479,9 +757,13 @@ export function MyPortfolioPanel({
                   checked={posDeductCash}
                   onChange={(e) => setPosDeductCash(e.target.checked)}
                 />
-                Deduct outlay from Cash Balance
+                Deduct outlay from Free Cash
               </label>
-              <button type="submit" className="seg-btn active">
+              <button
+                type="submit"
+                className="seg-btn active"
+                disabled={holdingKind === "mf" && !mfSelected}
+              >
                 Save Holding
               </button>
             </div>
@@ -571,10 +853,10 @@ export function MyPortfolioPanel({
                 <tr>
                   <th>Symbol</th>
                   <th className="num">Unrealized PnL</th>
-                  <th className="num">Xiezhi Conf</th>
-                  <th className="num">Shares</th>
+                  <th>Asset Class</th>
+                  <th className="num">Units / Qty</th>
                   <th className="num">Entry → Last</th>
-                  <th className="num">Trail Stop (Dist)</th>
+                  <th className="num">Trail Stop</th>
                   <th className="num">Value (Wt)</th>
                   <th>Source</th>
                   <th>Action</th>
@@ -587,14 +869,25 @@ export function MyPortfolioPanel({
                   return (
                     <tr key={p.id}>
                       <td className="cell-symbol">
-                        <a
-                          className="ticker-link"
-                          href={tradingViewChartUrl(p.symbol)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {p.symbol} ↗
-                        </a>
+                        {p.mfSchemeCode ? (
+                          <span className="ticker-static" title={p.sector}>
+                            {p.symbol}
+                          </span>
+                        ) : (
+                          <a
+                            className="ticker-link"
+                            href={tradingViewChartUrl(p.symbol)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {p.symbol} ↗
+                          </a>
+                        )}
+                        {p.mfNavDate ? (
+                          <span className="muted mono" style={{ fontSize: 10 }}>
+                            NAV {p.mfNavDate}
+                          </span>
+                        ) : null}
                         {item.stopBreached ? (
                           <span className="warn-pill">STOP HIT</span>
                         ) : null}
@@ -606,20 +899,24 @@ export function MyPortfolioPanel({
                         {item.unrealizedPnlInr >= 0 ? "+" : ""}
                         {formatInr(item.unrealizedPnlInr)} ({fmtSignedPct(item.unrealizedPnlPct)})
                       </td>
-                      <td data-label="Xiezhi Conf" className="num">
-                        {item.xiezhiConfidence !== null
-                          ? item.xiezhiConfidence.toFixed(1)
-                          : "—"}
+                      <td data-label="Asset Class">
+                        <span className="reason-pill">{ASSET_CLASS_LABELS[p.assetClass]}</span>
                       </td>
-                      <td data-label="Shares" className="num">
+                      <td data-label={p.mfSchemeCode ? "Units" : "Shares"} className="num">
                         {p.shares}
                       </td>
                       <td data-label="Entry → Last" className="num">
                         {fmtPrice(p.entryPrice)} → {fmtPrice(item.lastPrice)}
                       </td>
                       <td data-label="Trail Stop" className="num">
-                        {fmtPrice(item.stopPrice)}{" "}
-                        <span className="muted">(-{item.distToStopPct.toFixed(1)}%)</span>
+                        {item.stopPrice > 0 ? (
+                          <>
+                            {fmtPrice(item.stopPrice)}{" "}
+                            <span className="muted">(-{item.distToStopPct.toFixed(1)}%)</span>
+                          </>
+                        ) : (
+                          <span className="muted">No Stop</span>
+                        )}
                       </td>
                       <td data-label="Value (Weight)" className="num">
                         {formatInr(item.marketValueInr)}{" "}

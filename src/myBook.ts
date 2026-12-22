@@ -1,4 +1,5 @@
 import type {
+  AssetClass,
   ProfileBundle,
   RegimeSnapshot,
   UniverseSymbolSnapshot,
@@ -8,10 +9,20 @@ import type {
 export const MY_BOOK_STORAGE_KEY = "xiezhi:mybook:v1";
 export const DEFAULT_CASH_INR = 2_500_000;
 
+export const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
+  equity_swing: "Equity Swing",
+  equity_core: "Equity Core / Index",
+  precious_metals: "Metals (Gold/Silver)",
+  liquid_reserve: "Liquid Reserve",
+};
+
 export interface MyPosition {
   id: string;
   symbol: string;
   sector: string;
+  assetClass: AssetClass;
+  mfSchemeCode: string | null;
+  mfNavDate: string | null;
   shares: number;
   entryPrice: number;
   entryDate: string;
@@ -80,9 +91,13 @@ export interface EvaluatedPosition {
 export interface MyBookSummary {
   positions: EvaluatedPosition[];
   equityValueInr: number;
+  metalsValueInr: number;
   liquidCashInr: number;
+  liquidInstrumentsInr: number;
+  totalLiquidReserveInr: number;
   totalNavInr: number;
   equityPct: number;
+  metalsPct: number;
   liquidPct: number;
   openHeatInr: number;
   openHeatPct: number;
@@ -120,6 +135,18 @@ export function normalizeSymbol(raw: string): string {
   return raw.trim().toUpperCase();
 }
 
+export function normalizeAssetClass(raw: unknown): AssetClass {
+  if (
+    raw === "equity_swing" ||
+    raw === "equity_core" ||
+    raw === "precious_metals" ||
+    raw === "liquid_reserve"
+  ) {
+    return raw;
+  }
+  return "equity_swing";
+}
+
 export function createEmptyMyBook(cashInr = DEFAULT_CASH_INR): MyBookState {
   return {
     version: 1,
@@ -135,7 +162,7 @@ export function makeRecordId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Update stored `highestClose` for NIFTY-500 positions once per new EOD date. */
+/** Update stored `highestClose` for exchange-traded holdings once per new EOD date. */
 export function syncPositionsWithEod(
   state: MyBookState,
   lastMarketDate: string,
@@ -146,6 +173,7 @@ export function syncPositionsWithEod(
   }
   let changed = false;
   const nextPositions = state.positions.map((pos) => {
+    if (pos.mfSchemeCode !== null) return pos;
     const snap = universeSnapshot[pos.symbol];
     if (!snap || pos.manualLastPrice !== null) return pos;
     const nextHigh = Math.max(pos.highestClose, pos.entryPrice, snap.close);
@@ -166,25 +194,66 @@ export function syncPositionsWithEod(
   };
 }
 
-/** Compute mark-to-market equity, liquid reserve, open stop-heat, and per-holding stops. */
+/** Merge freshly fetched AMFI / mfapi.in NAVs into Mutual Fund holdings. */
+export function applyMfQuotesToState(
+  state: MyBookState,
+  quotesByCode: Record<string, { nav: number; navDate: string }>,
+): MyBookState {
+  let changed = false;
+  const nextPositions = state.positions.map((pos) => {
+    if (!pos.mfSchemeCode) return pos;
+    const q = quotesByCode[pos.mfSchemeCode];
+    if (!q || !Number.isFinite(q.nav) || q.nav <= 0) return pos;
+    const nextHigh = Math.max(pos.highestClose, pos.entryPrice, q.nav);
+    if (
+      pos.manualLastPrice !== q.nav ||
+      pos.mfNavDate !== q.navDate ||
+      nextHigh !== pos.highestClose
+    ) {
+      changed = true;
+      return {
+        ...pos,
+        manualLastPrice: q.nav,
+        mfNavDate: q.navDate,
+        highestClose: nextHigh,
+      };
+    }
+    return pos;
+  });
+  return changed ? { ...state, positions: nextPositions } : state;
+}
+
+/** Compute 3-slice allocation (Equity / Metals / Liquid Reserve), open heat, and stops. */
 export function evaluateMyBook(
   state: MyBookState,
   universeSnapshot: Record<string, UniverseSymbolSnapshot>,
 ): MyBookSummary {
   const prelim = state.positions.map((pos) => {
-    const snap = universeSnapshot[pos.symbol];
+    const snap = pos.mfSchemeCode ? undefined : universeSnapshot[pos.symbol];
     const lastPrice = pos.manualLastPrice ?? snap?.close ?? pos.entryPrice;
     const effectiveHighest = Math.max(pos.highestClose, pos.entryPrice, lastPrice);
-    const trailingStop = effectiveHighest * (1 - Math.min(50, Math.max(0.5, pos.stopPct)) / 100);
+    const hasStop = pos.stopPct > 0 || pos.customStopPrice !== null;
+    const trailingStop =
+      pos.stopPct > 0
+        ? effectiveHighest * (1 - Math.min(50, Math.max(0.5, pos.stopPct)) / 100)
+        : 0;
     const stopPrice =
       pos.customStopPrice !== null ? Math.max(trailingStop, pos.customStopPrice) : trailingStop;
     const marketValueInr = pos.shares * lastPrice;
     const costBasisInr = pos.shares * pos.entryPrice;
     const unrealizedPnlInr = marketValueInr - costBasisInr;
     const unrealizedPnlPct = costBasisInr > 0 ? (unrealizedPnlInr / costBasisInr) * 100 : 0;
-    const distToStopPct = lastPrice > 0 ? Math.max(0, ((lastPrice - stopPrice) / lastPrice) * 100) : 0;
-    const openRiskInr = Math.max(0, pos.shares * (lastPrice - stopPrice));
-    const stopBreached = lastPrice <= stopPrice;
+    const distToStopPct =
+      hasStop && stopPrice > 0 && lastPrice > 0
+        ? Math.max(0, ((lastPrice - stopPrice) / lastPrice) * 100)
+        : 0;
+    const isEquityRisk =
+      pos.assetClass === "equity_swing" || pos.assetClass === "equity_core";
+    const openRiskInr =
+      isEquityRisk && hasStop && stopPrice > 0
+        ? Math.max(0, pos.shares * (lastPrice - stopPrice))
+        : 0;
+    const stopBreached = hasStop && stopPrice > 0 && lastPrice <= stopPrice;
     return {
       pos: {
         ...pos,
@@ -206,27 +275,50 @@ export function evaluateMyBook(
     };
   });
 
-  const equityValueInr = prelim.reduce((acc, p) => acc + p.marketValueInr, 0);
-  const totalCostInr = prelim.reduce((acc, p) => acc + p.costBasisInr, 0);
+  let equityValueInr = 0;
+  let metalsValueInr = 0;
+  let liquidInstrumentsInr = 0;
+  let totalCostInr = 0;
+  let openHeatInr = 0;
+  let unrealizedPnlInr = 0;
+
+  for (const item of prelim) {
+    totalCostInr += item.costBasisInr;
+    openHeatInr += item.openRiskInr;
+    unrealizedPnlInr += item.unrealizedPnlInr;
+    if (item.pos.assetClass === "precious_metals") {
+      metalsValueInr += item.marketValueInr;
+    } else if (item.pos.assetClass === "liquid_reserve") {
+      liquidInstrumentsInr += item.marketValueInr;
+    } else {
+      equityValueInr += item.marketValueInr;
+    }
+  }
+
   const liquidCashInr = Math.max(0, state.cashInr);
-  const totalNavInr = equityValueInr + liquidCashInr;
-  const openHeatInr = prelim.reduce((acc, p) => acc + p.openRiskInr, 0);
-  const unrealizedPnlInr = prelim.reduce((acc, p) => acc + p.unrealizedPnlInr, 0);
+  const totalLiquidReserveInr = liquidCashInr + liquidInstrumentsInr;
+  const totalNavInr = equityValueInr + metalsValueInr + totalLiquidReserveInr;
   const realizedPnlInr = state.closedTrades.reduce((acc, t) => acc + t.realizedPnlInr, 0);
 
   const sectorValues: Record<string, number> = {};
   for (const item of prelim) {
     item.weightPct = totalNavInr > 0 ? (item.marketValueInr / totalNavInr) * 100 : 0;
-    sectorValues[item.pos.sector] = (sectorValues[item.pos.sector] ?? 0) + item.marketValueInr;
+    if (item.pos.assetClass === "equity_swing" || item.pos.assetClass === "equity_core") {
+      sectorValues[item.pos.sector] = (sectorValues[item.pos.sector] ?? 0) + item.marketValueInr;
+    }
   }
 
   return {
     positions: prelim,
     equityValueInr,
+    metalsValueInr,
     liquidCashInr,
+    liquidInstrumentsInr,
+    totalLiquidReserveInr,
     totalNavInr,
     equityPct: totalNavInr > 0 ? (equityValueInr / totalNavInr) * 100 : 0,
-    liquidPct: totalNavInr > 0 ? (liquidCashInr / totalNavInr) * 100 : 100,
+    metalsPct: totalNavInr > 0 ? (metalsValueInr / totalNavInr) * 100 : 0,
+    liquidPct: totalNavInr > 0 ? (totalLiquidReserveInr / totalNavInr) * 100 : 100,
     openHeatInr,
     openHeatPct: totalNavInr > 0 ? (openHeatInr / totalNavInr) * 100 : 0,
     unrealizedPnlInr,
@@ -237,7 +329,7 @@ export function evaluateMyBook(
 }
 
 /**
- * Size a candidate trade (either from Xiezhi or an external signal source)
+ * Size a candidate trade (from Xiezhi or external signal source)
  * using the active profile's volatility-parity and risk/heat/sector guardrails.
  */
 export function computeRiskBudgetSizing(params: {
@@ -270,10 +362,11 @@ export function computeRiskBudgetSizing(params: {
   const snap = universeSnapshot[normalizeSymbol(symbol)];
   const price = manualPrice ?? snap?.close ?? null;
   const annVolPct = manualAnnVolPct ?? snap?.ann_vol_pct ?? 25.0;
-  const stopPct =
+  const rawStop =
     manualStopPct ??
-    snap?.stop_pct ??
+    (snap && snap.stop_pct > 0 ? snap.stop_pct : null) ??
     Math.min(18.0, Math.max(4.0, (5.0 * annVolPct) / Math.sqrt(252)));
+  const stopPct = rawStop;
   const effSector = sector === "Other" && snap ? snap.sector : sector;
 
   if (price === null || !Number.isFinite(price) || price <= 0) {
@@ -369,6 +462,9 @@ export function bookPositionIntoState(
   input: {
     symbol: string;
     sector: string;
+    assetClass?: AssetClass;
+    mfSchemeCode?: string | null;
+    mfNavDate?: string | null;
     shares: number;
     entryPrice: number;
     entryDate: string;
@@ -381,21 +477,30 @@ export function bookPositionIntoState(
   costAssumptionBps = 23,
   deductFromCash = true,
 ): MyBookState {
-  const oneWay = costAssumptionBps / 10_000 / 2;
-  const shares = Math.max(1, Math.floor(input.shares));
-  const entryPrice = Math.max(0.01, input.entryPrice);
+  const isMf = Boolean(input.mfSchemeCode);
+  const oneWay = isMf ? 0 : costAssumptionBps / 10_000 / 2;
+  const shares = isMf
+    ? Math.max(0.001, Number(input.shares.toFixed(4)))
+    : Math.max(1, Math.floor(input.shares));
+  const entryPrice = Math.max(0.001, input.entryPrice);
   const outlayWithFee = shares * entryPrice * (1 + oneWay);
   const nextCash = deductFromCash ? Math.max(0, state.cashInr - outlayWithFee) : state.cashInr;
+  const assetClass = normalizeAssetClass(input.assetClass);
+  const clampedStop =
+    input.stopPct <= 0 ? 0 : Math.min(50, Math.max(1, input.stopPct));
 
   const newPos: MyPosition = {
     id: makeRecordId("pos"),
-    symbol: normalizeSymbol(input.symbol),
+    symbol: isMf ? input.symbol.trim() : normalizeSymbol(input.symbol),
     sector: input.sector.trim() || "Other",
+    assetClass,
+    mfSchemeCode: input.mfSchemeCode ?? null,
+    mfNavDate: input.mfNavDate ?? null,
     shares,
     entryPrice,
     entryDate: input.entryDate,
     highestClose: Math.max(entryPrice, input.manualLastPrice ?? entryPrice),
-    stopPct: Math.min(50, Math.max(1, input.stopPct)),
+    stopPct: clampedStop,
     customStopPrice: input.customStopPrice ?? null,
     manualLastPrice: input.manualLastPrice ?? null,
     source: input.source.trim() || "Manual",
@@ -421,7 +526,8 @@ export function closePositionInState(
   const target = state.positions.find((p) => p.id === positionId);
   if (!target) return state;
 
-  const oneWay = costAssumptionBps / 10_000 / 2;
+  const isMf = Boolean(target.mfSchemeCode);
+  const oneWay = isMf ? 0 : costAssumptionBps / 10_000 / 2;
   const grossEntry = target.shares * target.entryPrice;
   const netProceeds = target.shares * exitPrice * (1 - oneWay);
   const realizedPnlInr = netProceeds - grossEntry * (1 + oneWay);
@@ -474,15 +580,22 @@ export function parseMyBookImportJson(rawText: string): MyBookState {
     if (!isObject(item) || typeof item.symbol !== "string" || typeof item.shares !== "number") {
       throw new Error(`Invalid position at index ${idx}.`);
     }
+    const mfSchemeCode =
+      typeof item.mfSchemeCode === "string" && item.mfSchemeCode.trim()
+        ? item.mfSchemeCode.trim()
+        : null;
     return {
       id: typeof item.id === "string" ? item.id : makeRecordId("pos"),
-      symbol: normalizeSymbol(item.symbol),
+      symbol: mfSchemeCode ? item.symbol.trim() : normalizeSymbol(item.symbol),
       sector: typeof item.sector === "string" ? item.sector : "Other",
-      shares: Math.max(1, Math.floor(item.shares)),
+      assetClass: normalizeAssetClass(item.assetClass),
+      mfSchemeCode,
+      mfNavDate: typeof item.mfNavDate === "string" ? item.mfNavDate : null,
+      shares: mfSchemeCode ? Math.max(0.001, item.shares) : Math.max(1, Math.floor(item.shares)),
       entryPrice: Number(item.entryPrice) || 1,
       entryDate: typeof item.entryDate === "string" ? item.entryDate : "",
       highestClose: Number(item.highestClose) || Number(item.entryPrice) || 1,
-      stopPct: Number(item.stopPct) || 8,
+      stopPct: typeof item.stopPct === "number" ? Math.max(0, item.stopPct) : 8,
       customStopPrice: typeof item.customStopPrice === "number" ? item.customStopPrice : null,
       manualLastPrice: typeof item.manualLastPrice === "number" ? item.manualLastPrice : null,
       source: typeof item.source === "string" ? item.source : "Manual",
@@ -496,9 +609,9 @@ export function parseMyBookImportJson(rawText: string): MyBookState {
     }
     return {
       id: typeof item.id === "string" ? item.id : makeRecordId("cls"),
-      symbol: normalizeSymbol(item.symbol),
+      symbol: item.symbol.trim(),
       sector: typeof item.sector === "string" ? item.sector : "Other",
-      shares: Math.max(1, Math.floor(Number(item.shares) || 1)),
+      shares: Math.max(0.001, Number(item.shares) || 1),
       entryPrice: Number(item.entryPrice) || 0,
       exitPrice: Number(item.exitPrice) || 0,
       entryDate: typeof item.entryDate === "string" ? item.entryDate : "",

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { inferAssetClassFromMf } from "./mfApi.ts";
 import {
+  applyMfQuotesToState,
   bookPositionIntoState,
   closePositionInState,
   computeRiskBudgetSizing,
@@ -14,6 +16,7 @@ import type { ProfileBundle, RegimeSnapshot, UniverseSymbolSnapshot } from "./ty
 const SNAPSHOT: Record<string, UniverseSymbolSnapshot> = {
   RELIANCE: {
     sector: "Oil Gas and Consumable Fuels",
+    asset_class: "equity_swing",
     close: 1300,
     confidence: 14.5,
     ann_vol_pct: 22.0,
@@ -22,11 +25,30 @@ const SNAPSHOT: Record<string, UniverseSymbolSnapshot> = {
   },
   TCS: {
     sector: "Information Technology",
+    asset_class: "equity_swing",
     close: 4100,
     confidence: 16.0,
     ann_vol_pct: 19.5,
     stop_pct: 6.1,
     turnover_20d_cr: 820,
+  },
+  LIQUIDCASE: {
+    sector: "ETF · Liquid / Debt",
+    asset_class: "liquid_reserve",
+    close: 117.5,
+    confidence: 0,
+    ann_vol_pct: 1.5,
+    stop_pct: 0,
+    turnover_20d_cr: 65,
+  },
+  GOLDBEES: {
+    sector: "ETF · Gold / Silver",
+    asset_class: "precious_metals",
+    close: 102.4,
+    confidence: 0,
+    ann_vol_pct: 16.0,
+    stop_pct: 5.1,
+    turnover_20d_cr: 85,
   },
 };
 
@@ -88,9 +110,89 @@ test("empty MyBook starts 100% liquid cash and zero open heat", () => {
   const state = createEmptyMyBook(2_500_000);
   const summary = evaluateMyBook(state, SNAPSHOT);
   assert.equal(summary.equityValueInr, 0);
+  assert.equal(summary.metalsValueInr, 0);
   assert.equal(summary.liquidCashInr, 2_500_000);
   assert.equal(summary.liquidPct, 100);
   assert.equal(summary.openHeatPct, 0);
+});
+
+test("evaluateMyBook splits Equity, Precious Metals, and Liquid ETFs/MFs accurately", () => {
+  let state = createEmptyMyBook(500_000);
+  state = bookPositionIntoState(
+    state,
+    {
+      symbol: "LIQUIDCASE",
+      sector: "ETF · Liquid / Debt",
+      assetClass: "liquid_reserve",
+      shares: 1000,
+      entryPrice: 115,
+      entryDate: "2026-12-01",
+      stopPct: 0,
+      source: "ETF",
+    },
+    23,
+    false,
+  );
+  state = bookPositionIntoState(
+    state,
+    {
+      symbol: "GOLDBEES",
+      sector: "ETF · Gold / Silver",
+      assetClass: "precious_metals",
+      shares: 1000,
+      entryPrice: 100,
+      entryDate: "2026-12-01",
+      stopPct: 5.1,
+      source: "ETF",
+    },
+    23,
+    false,
+  );
+  state = bookPositionIntoState(
+    state,
+    {
+      symbol: "Parag Parikh Liquid Direct Growth",
+      sector: "Liquid Fund",
+      assetClass: "liquid_reserve",
+      mfSchemeCode: "120503",
+      shares: 100,
+      entryPrice: 1180,
+      entryDate: "2026-12-01",
+      stopPct: 0,
+      source: "MF",
+    },
+    0,
+    false,
+  );
+  state = applyMfQuotesToState(state, {
+    "120503": { nav: 1190, navDate: "21-12-2026" },
+  });
+
+  const summary = evaluateMyBook(state, SNAPSHOT);
+  assert.equal(summary.equityValueInr, 0);
+  assert.equal(summary.openHeatPct, 0);
+  assert.equal(summary.metalsValueInr, 102_400);
+  assert.equal(summary.liquidInstrumentsInr, 117_500 + 119_000);
+  assert.equal(summary.totalLiquidReserveInr, 500_000 + 117_500 + 119_000);
+});
+
+test("inferAssetClassFromMf maps liquid, gold, and equity categories cleanly", () => {
+  assert.equal(
+    inferAssetClassFromMf("Debt Scheme - Liquid Fund", "Parag Parikh Liquid Fund"),
+    "liquid_reserve",
+  );
+  assert.equal(
+    inferAssetClassFromMf("Hybrid Scheme - Arbitrage Fund", "Kotak Equity Arbitrage"),
+    "liquid_reserve",
+  );
+  assert.equal(
+    inferAssetClassFromMf("Other Scheme - FoF Domestic", "Nippon India Gold Savings Fund"),
+    "precious_metals",
+  );
+  assert.equal(
+    inferAssetClassFromMf("Equity Scheme - Flexi Cap Fund", "Parag Parikh Flexi Cap"),
+    "equity_core",
+  );
 });
 
 test("computeRiskBudgetSizing enforces defensive 0.6% risk/trade and Cash Shield gate", () => {
@@ -112,7 +214,6 @@ test("computeRiskBudgetSizing enforces defensive 0.6% risk/trade and Cash Shield
   });
   assert.equal(ok.status, "READY");
   assert.ok(ok.suggestedShares >= 1);
-  // 0.6% of 25L = 15,000 max risk -> riskPctOfNav should stay <= 0.6%
   assert.ok(ok.riskPctOfNav <= 0.61);
 
   const shield = computeRiskBudgetSizing({
@@ -157,4 +258,5 @@ test("book, EOD sync trailing high, close position, and backup JSON roundtrip wo
 
   const restored = parseMyBookImportJson(JSON.stringify(state));
   assert.equal(restored.closedTrades[0].symbol, "TCS");
+  assert.equal(restored.positions.length, 0);
 });

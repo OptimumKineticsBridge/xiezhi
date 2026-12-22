@@ -191,15 +191,26 @@ test("parseXiezhiBundle validates a well-formed payload including nullable field
   (sigTestBundle as Record<string, unknown>).universe_snapshot = {
     RELIANCE: {
       sector: "Oil Gas and Consumable Fuels",
+      asset_class: "equity_swing",
       close: 1300,
       confidence: 14.2,
       ann_vol_pct: 22.1,
       stop_pct: 6.95,
       turnover_20d_cr: 1200,
     },
+    LIQUIDCASE: {
+      sector: "ETF · Liquid / Debt",
+      asset_class: "liquid_reserve",
+      close: 117.5,
+      confidence: 0,
+      ann_vol_pct: 1.5,
+      stop_pct: 0,
+      turnover_20d_cr: 60,
+    },
   };
   const withSnap = parseXiezhiBundle(sigTestBundle);
   assert.equal(withSnap.universe_snapshot.RELIANCE.stop_pct, 6.95);
+  assert.equal(withSnap.universe_snapshot.LIQUIDCASE.asset_class, "liquid_reserve");
 });
 
 test("parseXiezhiBundle rejects malformed payloads", () => {

@@ -907,3 +907,70 @@ body {
     justify-content: flex-end;
   }
 }
+
+/* Precious Metals slice & AMFI Mutual Fund search styles */
+.metal {
+  color: var(--amber);
+}
+
+.alloc-metal {
+  background: var(--amber);
+  height: 100%;
+}
+
+.ticker-static {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: normal;
+  max-width: 240px;
+}
+
+.mf-lookup-box {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mf-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mf-search-row .filter-input {
+  flex: 1 1 240px;
+}
+
+.mf-results {
+  display: flex;
+  flex-direction: column;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.mf-hit-btn {
+  appearance: none;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mf-hit-btn:hover {
+  background: var(--surface-alt);
+}

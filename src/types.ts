@@ -1,4 +1,9 @@
 export type ProfileKey = "defensive" | "balanced";
+export type AssetClass =
+  | "equity_swing"
+  | "equity_core"
+  | "precious_metals"
+  | "liquid_reserve";
 
 export interface RegimeSnapshot {
   status: "DEPLOYING" | "CASH_SHIELD";
@@ -120,6 +125,7 @@ export interface TopSignal {
 
 export interface UniverseSymbolSnapshot {
   sector: string;
+  asset_class?: AssetClass;
   close: number;
   confidence: number;
   ann_vol_pct: number;

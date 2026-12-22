@@ -1,4 +1,5 @@
 import type {
+  AssetClass,
   BenchmarkStats,
   ClosedTrade,
   CurrentAllocation,
@@ -232,14 +233,29 @@ function parseTopSignal(raw: unknown, path: string): TopSignal {
   };
 }
 
+function parseAssetClass(raw: unknown): AssetClass | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (
+    raw === "equity_swing" ||
+    raw === "equity_core" ||
+    raw === "precious_metals" ||
+    raw === "liquid_reserve"
+  ) {
+    return raw;
+  }
+  return undefined;
+}
+
 function parseUniverseSnapshot(raw: unknown): Record<string, UniverseSymbolSnapshot> {
   if (raw === undefined || raw === null) return {};
   const obj = asRecord(raw, "universe_snapshot");
   const out: Record<string, UniverseSymbolSnapshot> = {};
   for (const [sym, val] of Object.entries(obj)) {
     const rec = asRecord(val, `universe_snapshot.${sym}`);
+    const assetClass = parseAssetClass(rec.asset_class);
     out[sym] = {
       sector: asString(rec.sector, `universe_snapshot.${sym}.sector`),
+      ...(assetClass ? { asset_class: assetClass } : {}),
       close: asNumber(rec.close, `universe_snapshot.${sym}.close`),
       confidence: asNumber(rec.confidence, `universe_snapshot.${sym}.confidence`),
       ann_vol_pct: asNumber(rec.ann_vol_pct, `universe_snapshot.${sym}.ann_vol_pct`),
