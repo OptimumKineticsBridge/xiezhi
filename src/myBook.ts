@@ -279,7 +279,7 @@ export function computeRiskBudgetSizing(params: {
   if (price === null || !Number.isFinite(price) || price <= 0) {
     return {
       status: "MISSING_PRICE",
-      reason: "Enter a reference price for symbols outside NIFTY 500.",
+      reason: "Enter a reference price for symbols outside the EOD universe feed.",
       price: null,
       stopPct,
       annVolPct,

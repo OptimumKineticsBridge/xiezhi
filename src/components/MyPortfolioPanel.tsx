@@ -102,6 +102,8 @@ export function MyPortfolioPanel({
 
   const posSnap = bundle.universe_snapshot[normalizeSymbol(posSymbol)];
   const sigSnap = bundle.universe_snapshot[normalizeSymbol(sigSymbol)];
+  const universeLabel =
+    bundle.universe === "nifty500" ? "NIFTY 500" : "NSE Mainboard";
 
   const handleApplyCash = (e: FormEvent) => {
     e.preventDefault();
@@ -450,7 +452,7 @@ export function MyPortfolioPanel({
               />
             </label>
             <label>
-              Manual Last Price (non-NIFTY 500)
+              Manual Last Price (outside feed)
               <input
                 type="number"
                 min="0.05"
@@ -465,10 +467,10 @@ export function MyPortfolioPanel({
           <div className="form-foot">
             <span className="mono muted">
               {posSnap
-                ? `Matched NIFTY 500: ${posSnap.sector} · EOD ₹${posSnap.close.toFixed(2)} · 5σ Stop ${posSnap.stop_pct}% · Xiezhi Conf ${posSnap.confidence.toFixed(1)}`
+                ? `Matched ${universeLabel}: ${posSnap.sector} · EOD ₹${posSnap.close.toFixed(2)} · 5σ Stop ${posSnap.stop_pct}% · Xiezhi Conf ${posSnap.confidence.toFixed(1)}`
                 : posSymbol.trim()
-                  ? "Symbol outside NIFTY 500 feed — enter Entry Price / Manual Last Price manually."
-                  : "Enter an NSE ticker to auto-resolve NIFTY 500 EOD price and 5σ stop."}
+                  ? `Symbol outside ${universeLabel} feed — enter Entry Price / Manual Last Price manually.`
+                  : `Enter an NSE ticker to auto-resolve ${universeLabel} EOD price and 5σ stop.`}
             </span>
             <div className="form-foot-right">
               <label className="check-label">
@@ -523,7 +525,7 @@ export function MyPortfolioPanel({
               />
             </label>
             <label>
-              Ref Price (if outside NIFTY 500)
+              Ref Price (if outside feed)
               <input
                 type="number"
                 min="0.05"
@@ -551,7 +553,7 @@ export function MyPortfolioPanel({
           <div className="form-foot">
             <span className="mono muted">
               {sigSnap
-                ? `Matched NIFTY 500: EOD ₹${sigSnap.close.toFixed(2)} · 5σ Stop ${sigSnap.stop_pct}% · Xiezhi Conf ${sigSnap.confidence.toFixed(1)}`
+                ? `Matched ${universeLabel}: EOD ₹${sigSnap.close.toFixed(2)} · 5σ Stop ${sigSnap.stop_pct}% · Xiezhi Conf ${sigSnap.confidence.toFixed(1)}`
                 : "Signals stay in your browser and are sized against your live NAV, open heat, and regime gate."}
             </span>
             <button type="submit" className="seg-btn active">

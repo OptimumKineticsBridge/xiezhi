@@ -98,6 +98,8 @@ export function App() {
 
   const profile = bundle ? bundle.profiles[profileKey] : null;
   const profileLabel = profileKey === "defensive" ? "Defensive Profile" : "Balanced Profile";
+  const universeLabel =
+    bundle?.universe === "nifty500" ? "NIFTY 500" : "NSE MAINBOARD";
   const normalizedQuery = query.trim().toLowerCase();
 
   const filteredOpen = useMemo(() => {
@@ -141,7 +143,7 @@ export function App() {
           <div>
             <h1 className="brand-title">xiezhi</h1>
             <p className="brand-sub">
-              Systematic Swing &amp; Capital-Preservation Engine · NIFTY 500
+              Systematic Swing &amp; Capital-Preservation Engine · {universeLabel}
             </p>
           </div>
         </div>
