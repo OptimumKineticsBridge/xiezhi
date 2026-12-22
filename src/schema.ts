@@ -9,6 +9,7 @@ import type {
   ProfileBundle,
   RegimeSnapshot,
   TopSignal,
+  UniverseSymbolSnapshot,
   XiezhiBundle,
 } from "./types";
 
@@ -231,6 +232,27 @@ function parseTopSignal(raw: unknown, path: string): TopSignal {
   };
 }
 
+function parseUniverseSnapshot(raw: unknown): Record<string, UniverseSymbolSnapshot> {
+  if (raw === undefined || raw === null) return {};
+  const obj = asRecord(raw, "universe_snapshot");
+  const out: Record<string, UniverseSymbolSnapshot> = {};
+  for (const [sym, val] of Object.entries(obj)) {
+    const rec = asRecord(val, `universe_snapshot.${sym}`);
+    out[sym] = {
+      sector: asString(rec.sector, `universe_snapshot.${sym}.sector`),
+      close: asNumber(rec.close, `universe_snapshot.${sym}.close`),
+      confidence: asNumber(rec.confidence, `universe_snapshot.${sym}.confidence`),
+      ann_vol_pct: asNumber(rec.ann_vol_pct, `universe_snapshot.${sym}.ann_vol_pct`),
+      stop_pct: asNumber(rec.stop_pct, `universe_snapshot.${sym}.stop_pct`),
+      turnover_20d_cr: asNumber(
+        rec.turnover_20d_cr,
+        `universe_snapshot.${sym}.turnover_20d_cr`,
+      ),
+    };
+  }
+  return out;
+}
+
 /** Validate and normalize an anonymized xiezhi-data JSON bundle. */
 export function parseXiezhiBundle(raw: unknown): XiezhiBundle {
   const obj = asRecord(raw, "root");
@@ -253,5 +275,6 @@ export function parseXiezhiBundle(raw: unknown): XiezhiBundle {
     top_signals: asArray(obj.top_signals, "top_signals").map((sig, idx) =>
       parseTopSignal(sig, `top_signals[${idx}]`),
     ),
+    universe_snapshot: parseUniverseSnapshot(obj.universe_snapshot),
   };
 }

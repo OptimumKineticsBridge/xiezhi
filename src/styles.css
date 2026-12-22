@@ -597,3 +597,146 @@ body {
     min-height: 290px;
   }
 }
+
+/* My Portfolio & External Signal Sizer */
+.mybook-panel {
+  border-color: var(--border-strong);
+}
+
+.mybook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cash-form {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.cash-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.cash-input {
+  min-width: 140px;
+  width: 150px;
+}
+
+.danger-btn {
+  border-color: var(--bear);
+  color: var(--bear);
+}
+
+.mybook-summary-grid {
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.inline-form {
+  margin: 12px 0 16px;
+  padding: 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 10px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+.form-grid .filter-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.form-foot {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.form-foot-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.inline-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-input {
+  min-width: 86px;
+  width: 96px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+
+.warn-pill {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--bear);
+  color: var(--bear);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.guard-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.guard-pill.ok {
+  color: var(--bull);
+}
+
+.guard-pill.warn {
+  color: var(--amber);
+}

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test src/schema.test.ts"
+    "test": "node --test src/schema.test.ts src/myBook.test.ts"
   },
   "dependencies": {
     "lightweight-charts": "^5.4.0",

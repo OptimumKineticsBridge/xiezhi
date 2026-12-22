@@ -2,6 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchLatestXiezhiBundle } from "./api";
 import { tradingViewChartUrl } from "./chartUrl";
 import { EquityCurveChart } from "./components/EquityCurveChart";
+import {
+  MyPortfolioPanel,
+  type PrefillSignalRequest,
+} from "./components/MyPortfolioPanel";
+import {
+  loadMyBookFromStorage,
+  saveMyBookToStorage,
+  syncPositionsWithEod,
+  type MyBookState,
+} from "./myBook";
 import type { ProfileKey, XiezhiBundle } from "./types";
 
 type ThemeMode = "paper" | "ink";
@@ -38,11 +48,18 @@ function fmtPrice(val: number): string {
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [profileKey, setProfileKey] = useState<ProfileKey>("defensive");
-  const [ledgerTab, setLedgerTab] = useState<LedgerTab>("open");
+  const [ledgerTab, setLedgerTab] = useState<LedgerTab>("signals");
   const [query, setQuery] = useState("");
   const [bundle, setBundle] = useState<XiezhiBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [myBook, setMyBook] = useState<MyBookState>(loadMyBookFromStorage);
+  const [prefillSignal, setPrefillSignal] = useState<PrefillSignalRequest | null>(null);
+
+  const handleBookChange = (next: MyBookState) => {
+    setMyBook(next);
+    saveMyBookToStorage(next);
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -61,6 +78,11 @@ export function App() {
       .then((data) => {
         if (!active) return;
         setBundle(data);
+        setMyBook((prev) => {
+          const synced = syncPositionsWithEod(prev, data.last_market_date, data.universe_snapshot);
+          if (synced !== prev) saveMyBookToStorage(synced);
+          return synced;
+        });
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -206,11 +228,11 @@ export function App() {
               <div className="alloc-bar-wrap">
                 <div className="alloc-bar-labels">
                   <span>
-                    Active Equity:{" "}
+                    Model Reference Equity:{" "}
                     <strong className="pos">{profile.current.equity_pct.toFixed(1)}%</strong>
                   </span>
                   <span>
-                    Liquid Bond Reserve ({profile.cash_bond_yield_pct.toFixed(1)}% p.a.):{" "}
+                    Model Bond Reserve ({profile.cash_bond_yield_pct.toFixed(1)}% p.a.):{" "}
                     <strong>{profile.current.liquid_bond_pct.toFixed(1)}%</strong>
                   </span>
                 </div>
@@ -251,6 +273,15 @@ export function App() {
               </div>
             </div>
           </section>
+
+          <MyPortfolioPanel
+            bundle={bundle}
+            profileKey={profileKey}
+            profile={profile}
+            state={myBook}
+            onChangeState={handleBookChange}
+            prefillSignal={prefillSignal}
+          />
 
           <section className="kpi-grid" aria-label="Out-of-sample risk metrics">
             <div className="kpi-card">
@@ -429,8 +460,8 @@ export function App() {
           <section className="panel" aria-label="Portfolio ledger and signals">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Execution &amp; Signal Book</span>
-                <h2 className="panel-title">Portfolio Ledger</h2>
+                <span className="eyebrow">System Reference Portfolio &amp; Xiezhi Leaders</span>
+                <h2 className="panel-title">Model Reference Book &amp; Signals</h2>
               </div>
 
               <div className="ledger-tools">
@@ -446,11 +477,20 @@ export function App() {
                   <button
                     type="button"
                     role="tab"
+                    aria-selected={ledgerTab === "signals"}
+                    className={ledgerTab === "signals" ? "seg-btn active" : "seg-btn"}
+                    onClick={() => setLedgerTab("signals")}
+                  >
+                    Xiezhi Signals ({filteredSignals.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
                     aria-selected={ledgerTab === "open"}
                     className={ledgerTab === "open" ? "seg-btn active" : "seg-btn"}
                     onClick={() => setLedgerTab("open")}
                   >
-                    Open Book ({filteredOpen.length})
+                    Model Open Book ({filteredOpen.length})
                   </button>
                   <button
                     type="button"
@@ -459,16 +499,7 @@ export function App() {
                     className={ledgerTab === "closed" ? "seg-btn active" : "seg-btn"}
                     onClick={() => setLedgerTab("closed")}
                   >
-                    Closed Trades ({filteredClosed.length})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={ledgerTab === "signals"}
-                    className={ledgerTab === "signals" ? "seg-btn active" : "seg-btn"}
-                    onClick={() => setLedgerTab("signals")}
-                  >
-                    Top Signals ({filteredSignals.length})
+                    Model Closed ({filteredClosed.length})
                   </button>
                 </div>
               </div>
@@ -598,6 +629,7 @@ export function App() {
                         <th className="num">Confidence (-20..+20)</th>
                         <th className="num">Ann. Vol</th>
                         <th className="num">20d Turnover</th>
+                        <th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -632,6 +664,23 @@ export function App() {
                             </td>
                             <td className="num">{sig.ann_vol_pct.toFixed(1)}%</td>
                             <td className="num">₹{sig.turnover_20d_cr.toFixed(1)} Cr</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="fit-btn"
+                                onClick={() => {
+                                  setPrefillSignal({
+                                    symbol: sig.symbol,
+                                    confidence: sig.confidence,
+                                    source: "Xiezhi",
+                                    nonce: Date.now(),
+                                  });
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }}
+                              >
+                                Size in My Book
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}

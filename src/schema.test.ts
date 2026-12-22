@@ -186,6 +186,20 @@ test("parseXiezhiBundle validates a well-formed payload including nullable field
   assert.equal(bundle.profiles.balanced.risk_per_trade_pct, null);
   assert.equal(bundle.profiles.balanced.full_history_summary, null);
   assert.equal(bundle.top_signals[0].symbol, "M&M");
+  assert.deepEqual(bundle.universe_snapshot, {});
+  const sigTestBundle = makeValidBundle();
+  (sigTestBundle as Record<string, unknown>).universe_snapshot = {
+    RELIANCE: {
+      sector: "Oil Gas and Consumable Fuels",
+      close: 1300,
+      confidence: 14.2,
+      ann_vol_pct: 22.1,
+      stop_pct: 6.95,
+      turnover_20d_cr: 1200,
+    },
+  };
+  const withSnap = parseXiezhiBundle(sigTestBundle);
+  assert.equal(withSnap.universe_snapshot.RELIANCE.stop_pct, 6.95);
 });
 
 test("parseXiezhiBundle rejects malformed payloads", () => {

@@ -118,6 +118,15 @@ export interface TopSignal {
   turnover_20d_cr: number;
 }
 
+export interface UniverseSymbolSnapshot {
+  sector: string;
+  close: number;
+  confidence: number;
+  ann_vol_pct: number;
+  stop_pct: number;
+  turnover_20d_cr: number;
+}
+
 export interface XiezhiBundle {
   schema_version: number;
   generated_at_utc: string;
@@ -127,4 +136,5 @@ export interface XiezhiBundle {
   regime: RegimeSnapshot;
   profiles: Record<ProfileKey, ProfileBundle>;
   top_signals: TopSignal[];
+  universe_snapshot: Record<string, UniverseSymbolSnapshot>;
 }
