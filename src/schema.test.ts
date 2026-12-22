@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tradingViewChartUrl } from "./chartUrl.ts";
+import { baizeStockUrl, tradingViewChartUrl } from "./chartUrl.ts";
 import { parseXiezhiBundle } from "./schema.ts";
 
 function makeValidBundle() {
@@ -247,5 +247,16 @@ test("tradingViewChartUrl formats NSE hyphens and special characters safely", ()
   assert.equal(
     tradingViewChartUrl("  hdfcbank "),
     "https://www.tradingview.com/chart/?symbol=NSE%3AHDFCBANK",
+  );
+});
+
+test("baizeStockUrl links to Baize stock dossier cleanly", () => {
+  assert.equal(
+    baizeStockUrl("LAURUSLABS"),
+    "https://optimumkineticsbridge.github.io/baize/#/stock/LAURUSLABS",
+  );
+  assert.equal(
+    baizeStockUrl(" m&m "),
+    "https://optimumkineticsbridge.github.io/baize/#/stock/M%26M",
   );
 });

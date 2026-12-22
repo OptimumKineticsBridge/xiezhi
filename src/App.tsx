@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchLatestXiezhiBundle } from "./api";
-import { tradingViewChartUrl } from "./chartUrl";
+import { baizeStockUrl } from "./chartUrl";
 import { ConsentBanner } from "./components/ConsentBanner";
 import { EquityCurveChart } from "./components/EquityCurveChart";
 import {
@@ -587,10 +587,10 @@ export function App() {
                           <td className="cell-symbol">
                             <a
                               className="ticker-link"
-                              href={tradingViewChartUrl(pos.symbol)}
+                              href={baizeStockUrl(pos.symbol)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Open ${pos.symbol} chart on TradingView`}
+                              title={`Inspect ${pos.symbol} on Baize (AI forecast & chart)`}
                             >
                               {pos.symbol} ↗
                             </a>
@@ -659,9 +659,10 @@ export function App() {
                           <td className="cell-symbol">
                             <a
                               className="ticker-link"
-                              href={tradingViewChartUrl(tr.symbol)}
+                              href={baizeStockUrl(tr.symbol)}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={`Inspect ${tr.symbol} on Baize (AI forecast & chart)`}
                             >
                               {tr.symbol} ↗
                             </a>
@@ -726,9 +727,10 @@ export function App() {
                             <td className="cell-symbol">
                               <a
                                 className="ticker-link"
-                                href={tradingViewChartUrl(sig.symbol)}
+                                href={baizeStockUrl(sig.symbol)}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                title={`Inspect ${sig.symbol} on Baize (AI forecast & chart)`}
                               >
                                 {sig.symbol} ↗
                               </a>

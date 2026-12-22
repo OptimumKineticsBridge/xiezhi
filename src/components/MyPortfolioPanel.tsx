@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { tradingViewChartUrl } from "../chartUrl";
+import { baizeStockUrl, tradingViewChartUrl } from "../chartUrl";
 import {
   fetchMutualFundNav,
   searchMutualFunds,
@@ -882,9 +882,18 @@ export function MyPortfolioPanel({
                         ) : (
                           <a
                             className="ticker-link"
-                            href={tradingViewChartUrl(p.symbol)}
+                            href={
+                              p.assetClass === "equity_swing"
+                                ? baizeStockUrl(p.symbol)
+                                : tradingViewChartUrl(p.symbol)
+                            }
                             target="_blank"
                             rel="noopener noreferrer"
+                            title={
+                              p.assetClass === "equity_swing"
+                                ? `Inspect ${p.symbol} on Baize (AI forecast & chart)`
+                                : `Open ${p.symbol} chart on TradingView`
+                            }
                           >
                             {p.symbol} ↗
                           </a>
@@ -1080,9 +1089,10 @@ export function MyPortfolioPanel({
                       <td className="cell-symbol">
                         <a
                           className="ticker-link"
-                          href={tradingViewChartUrl(sig.symbol)}
+                          href={baizeStockUrl(sig.symbol)}
                           target="_blank"
                           rel="noopener noreferrer"
+                          title={`Inspect ${sig.symbol} on Baize (AI forecast & chart)`}
                         >
                           {sig.symbol} ↗
                         </a>
@@ -1215,9 +1225,10 @@ export function MyPortfolioPanel({
                     <td className="cell-symbol">
                       <a
                         className="ticker-link"
-                        href={tradingViewChartUrl(tr.symbol)}
+                        href={baizeStockUrl(tr.symbol)}
                         target="_blank"
                         rel="noopener noreferrer"
+                        title={`Inspect ${tr.symbol} on Baize (AI forecast & chart)`}
                       >
                         {tr.symbol} ↗
                       </a>
