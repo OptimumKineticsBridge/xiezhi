@@ -1,10 +1,10 @@
 import { useState } from "react";
 
-const CONSENT_KEY = "okb:consent:v1";
+export const CONSENT_KEY = "okb:consent:v1";
 
-type ConsentState = "granted" | "denied" | null;
+export type ConsentState = "granted" | "denied" | null;
 
-function readSavedConsent(): ConsentState {
+export function readSavedConsent(): ConsentState {
   try {
     const raw = localStorage.getItem(CONSENT_KEY);
     return raw === "granted" || raw === "denied" ? raw : null;
@@ -19,10 +19,15 @@ declare global {
   }
 }
 
-export function ConsentBanner() {
+interface ConsentBannerProps {
+  forceOpen?: boolean;
+  onSettled?: () => void;
+}
+
+export function ConsentBanner({ forceOpen = false, onSettled }: ConsentBannerProps) {
   const [choice, setChoice] = useState<ConsentState>(readSavedConsent);
 
-  if (choice !== null) return null;
+  if (choice !== null && !forceOpen) return null;
 
   const choose = (next: "granted" | "denied") => {
     setChoice(next);
@@ -39,6 +44,7 @@ export function ConsentBanner() {
         window.gtag("event", "consent_accepted");
       }
     }
+    onSettled?.();
   };
 
   return (

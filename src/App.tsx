@@ -62,6 +62,8 @@ export function App() {
   const [myBook, setMyBook] = useState<MyBookState>(loadMyBookFromStorage);
   const [prefillSignal, setPrefillSignal] = useState<PrefillSignalRequest | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [showPrivacyNotice, setShowPrivacyNotice] = useState(false);
+  const [reopenConsent, setReopenConsent] = useState(false);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -784,14 +786,49 @@ export function App() {
           </section>
 
           <footer className="colophon">
-            <p>
-              xiezhi (獬豸) publishes anonymized rule-driven swing telemetry: volatility-parity
-              position sizing, causal index &amp; breadth cash-shield regime gating, and idle
-              liquid-bond reserve accounting net of 23 bps round-trip delivery friction. For
-              research and systematic engineering demonstration only; not investment advice.
-              Generated {bundle.generated_at_utc} (schema v{bundle.schema_version}).
-            </p>
-            <div>
+            <div className="colophon-copy">
+              <p>
+                xiezhi (獬豸) publishes anonymized rule-driven swing telemetry: volatility-parity
+                position sizing, causal index &amp; breadth cash-shield regime gating, and idle
+                liquid-bond reserve accounting net of 23 bps round-trip delivery friction. For
+                research and systematic engineering demonstration only; not investment advice.
+                Generated {bundle.generated_at_utc} (schema v{bundle.schema_version}).
+              </p>
+              <p className="privacy-line">
+                <strong>Privacy Notice:</strong> Personal holdings, cash balances, and external
+                signals stay strictly in your browser&apos;s <code>localStorage</code> and are never
+                sent to any backend. Market EOD data loads read-only from GitHub
+                (<code>xiezhi-data</code>) and Mutual Fund NAVs load on-demand from{" "}
+                <code>api.mfapi.in</code>. Anonymous Google Tag analytics (<code>GTM-TTFB7GKZ</code>)
+                runs only when accepted.
+              </p>
+              {showPrivacyNotice ? (
+                <div className="privacy-drawer">
+                  <p>
+                    <strong>Local Storage Keys:</strong> <code>xiezhi:mybook:v1</code> (holdings,
+                    cash, journal, signals), <code>xiezhi:theme:v1</code> (Paper/Ink theme), and{" "}
+                    <code>okb:consent:v1</code> (analytics consent shared across Optimum Kinetics
+                    Bridge). Use <em>Export JSON</em> / <em>Clear Book</em> in My Book at any time
+                    to back up or wipe your portfolio data.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+            <div className="colophon-links">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setShowPrivacyNotice((v) => !v)}
+              >
+                {showPrivacyNotice ? "Hide Privacy Details" : "Privacy Details"}
+              </button>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setReopenConsent(true)}
+              >
+                Cookie Settings
+              </button>
               <a
                 href="https://www.tradingview.com/"
                 target="_blank"
@@ -803,7 +840,10 @@ export function App() {
           </footer>
         </>
       )}
-      <ConsentBanner />
+      <ConsentBanner
+        forceOpen={reopenConsent}
+        onSettled={() => setReopenConsent(false)}
+      />
     </div>
   );
 }

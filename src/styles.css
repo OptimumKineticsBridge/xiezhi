@@ -1053,3 +1053,47 @@ body {
   color: var(--bg);
   opacity: 0.9;
 }
+
+/* Privacy Notice & Colophon Controls */
+.colophon-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 780px;
+}
+
+.privacy-line code,
+.privacy-drawer code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.privacy-drawer {
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.colophon-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.link-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  color: var(--seal);
+}
